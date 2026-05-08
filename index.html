@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI AI Obyekt Skaner</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+    <style>
+        body {
+            margin: 0;
+            background-color: #121212;
+            color: #00ff00;
+            font-family: monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #container {
+            position: relative;
+            margin-top: 20px;
+        }
+        video {
+            border: 2px solid #00ff00;
+            border-radius: 10px;
+            width: 640px;
+            height: 480px;
+            background: #000;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 640px;
+            height: 480px;
+        }
+        #status {
+            margin-top: 10px;
+            font-size: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>👁️ AI Obyekt Skaner (Odam, Mashina, Telefon)</h2>
+    <div id="status">⏳ AI Model yuklanmoqda... Kuting!</div>
+    
+    <div id="container">
+        <video id="webcam" autoplay muted playsinline></video>
+        <canvas id="canvas"></canvas>
+    </div>
+
+    <script>
+        const video = document.getElementById('webcam');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const statusText = document.getElementById('status');
+
+        // Faqat bizga kerakli obyektlar ro'yxati
+        const targets = ['person', 'car', 'cell phone'];
+
+        // Kamerani yoqish
+        async function setupCamera() {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: { width: 640, height: 480 },
+                audio: false
+            });
+            video.srcObject = stream;
+            return new Promise((resolve) => {
+                video.onloadedmetadata = () => resolve(video);
+            });
+        }
+
+        // AI modelni ishga tushirish
+        async function runAI() {
+            await setupCamera();
+            video.play();
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+
+            // COCO-SSD modelini yuklash
+            const model = await cocoSsd.load();
+            statusText.innerText = "🟢 AI Tayyor! Kameraga odam yoki telefon ko'rsating.";
+
+            // Real vaqtda skanerlash zanjiri
+            detectFrame(video, model);
+        }
+
+        async function detectFrame(video, model) {
+            const predictions = await model.detect(video);
+            
+            // Ekranni tozalash
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            predictions.forEach(prediction => {
+                // Faqat Odam, Mashina va Telefonni ushlaymiz
+                if (targets.includes(prediction.class)) {
+                    const [x, y, width, height] = prediction.bbox;
+                    const text = `${prediction.class} ${Math.round(prediction.score * 100)}%`;
+
+                    // Ramka chizish (Yashil rang)
+                    ctx.strokeStyle = '#00FF00';
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(x, y, width, height);
+
+                    // Matn orqasiga fon
+                    ctx.fillStyle = '#00FF00';
+                    ctx.fillRect(x, y - 20, ctx.measureText(text).width + 10, 20);
+
+                    // Matnni yozish
+                    ctx.fillStyle = '#000000';
+                    ctx.font = '16px monospace';
+                    ctx.fillText(text, x + 5, y - 5);
+                }
+            });
+
+            // Jarayonni cheksiz takrorlash
+            requestAnimationFrame(() => detectFrame(video, model));
+        }
+
+        runAI();
+    </script>
+</body>
+</html>
